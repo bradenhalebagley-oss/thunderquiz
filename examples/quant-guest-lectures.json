@@ -1,0 +1,95 @@
+{
+  "title": "Quant Research Basics",
+  "course": "Quant Guest Lectures",
+  "description": "A short warm-up on the quantitative research terms used in guest lectures.",
+  "questions": [
+    {
+      "text": "A study tests whether a fear-based message changes how often students exercise. The type of message is the independent variable. Exercise frequency is the:",
+      "choices": [
+        "Dependent variable",
+        "Independent variable",
+        "Confounding variable",
+        "Sampling frame"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 20
+    },
+    {
+      "text": "Researchers randomly assign students to a 10-minute meditation or a control task, then measure quiz scores. What is the independent variable?",
+      "choices": [
+        "Which task the student was assigned",
+        "The quiz score",
+        "The student's year in school",
+        "The size of the class"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 20
+    },
+    {
+      "text": "Students respond to \"I feel confident reading a research article\" from 1 (strongly disagree) to 5 (strongly agree). This item uses a:",
+      "choices": [
+        "Likert scale",
+        "Nominal category",
+        "Census",
+        "Random sample"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 20
+    },
+    {
+      "text": "A professor defines \"class participation\" as the number of times a student speaks during a 50-minute seminar. This is an example of:",
+      "choices": [
+        "Operationalization",
+        "Random assignment",
+        "A null hypothesis",
+        "Convenience sampling"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 20
+    },
+    {
+      "text": "Every currently enrolled SUU student has an equal chance of being picked for a survey. This procedure is:",
+      "choices": [
+        "Simple random sampling",
+        "Convenience sampling",
+        "Snowball sampling",
+        "A census of the campus"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 20
+    },
+    {
+      "text": "A knowledge quiz gives nearly the same score when a student retakes it the next day, before learning anything new. The quiz is showing:",
+      "choices": [
+        "Reliability",
+        "Validity",
+        "Causation",
+        "A sampling frame"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 20
+    },
+    {
+      "text": "That same quiz is stable, but every item asks about sports trivia instead of the research chapter. The quiz is weak in:",
+      "choices": [
+        "Validity",
+        "Reliability",
+        "Response speed",
+        "Sample size"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 20
+    },
+    {
+      "text": "Ice cream sales and sunburns both rise in July. The claim the data actually support is:",
+      "choices": [
+        "The two measures are positively correlated",
+        "Ice cream causes sunburns",
+        "Sunburns cause ice cream sales",
+        "The relationship is negative"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 25
+    }
+  ]
+}
