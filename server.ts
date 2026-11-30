@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import next from "next";
 import { Server } from "socket.io";
 import { assertHostPasswordConfigured } from "./lib/auth";
-import { dbPath, purgeOldGames } from "./lib/db";
+import { initDatabase, storageLabel } from "./lib/db";
 import { attachGame } from "./lib/game";
 import { handleApi } from "./lib/http";
 
@@ -36,22 +36,14 @@ function listen(handle?: (req: IncomingMessage, res: ServerResponse) => void) {
   });
   attachGame(io);
 
-  const purge = setInterval(() => {
-    try {
-      purgeOldGames();
-    } catch (error) {
-      console.error("[thunderquiz] purge failed", error);
-    }
-  }, 30 * 60 * 1000);
-  purge.unref();
-
   server.listen(port, hostname, () => {
     console.log(`[thunderquiz] Ready on http://${hostname}:${port}`);
-    console.log(`[thunderquiz] Quizzes stored in ${dbPath}`);
+    console.log(`[thunderquiz] ${storageLabel()}`);
   });
 }
 
 async function main() {
+  await initDatabase();
   if (!pagesEnabled) {
     listen();
     return;

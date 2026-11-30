@@ -1,0 +1,16 @@
+# Render Blueprint. Free web service: no disk, sleeps after 15 idle minutes.
+# WebSocket traffic keeps it awake, so an open class does not spin down.
+services:
+  - type: web
+    name: thunderquiz
+    runtime: docker
+    plan: free
+    region: oregon
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        sync: false

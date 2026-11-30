@@ -122,9 +122,19 @@ function waitFor(socket, predicate, timeout = 8000) {
   });
 }
 
+if (process.env.DATABASE_URL?.trim()) {
+  const { Pool } = await import("pg");
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  await pool.query("DROP TABLE IF EXISTS quizzes");
+  await pool.end();
+  step("reset postgres quizzes table");
+}
+
 const session = startServer();
 try {
   await waitForHealth(session.child, session.logs);
+  const health = await (await fetch(`${base}/api/health`)).json();
+  assert.equal(health.storage, process.env.DATABASE_URL?.trim() ? "postgres" : "sqlite");
 
   const wrong = await fetch(`${base}/api/auth/login`, {
     method: "POST",
@@ -311,65 +321,19 @@ try {
     assert.ok(body.quizzes.some((quiz) => quiz.id === speedQuiz.id));
     assert.ok(body.quizzes.some((quiz) => quiz.course === "Quant Guest Lectures"));
 
-    const longQuiz = await fetch(`${base}/api/quizzes`, {
-      method: "POST",
-      headers: { cookie: `tq_host=${token}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        title: "Reconnect",
-        course: "Quant Guest Lectures",
-        questions: [
-          {
-            text: "A fear-based message is which kind of variable when the researcher changes it?",
-            choices: ["Independent variable", "Dependent variable"],
-            correctIndex: 0,
-            timeLimitSeconds: 90,
-          },
-        ],
-      }),
+    const returning = connect();
+    const cleared = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("rejoin after restart did not clear")), 5000);
+      returning.once("cleared", () => {
+        clearTimeout(timer);
+        resolve(true);
+      });
     });
-    assert.equal(longQuiz.status, 201);
-    const longBody = await longQuiz.json();
-    const token2 = await login();
-    const created2 = await fetch(`${base}/api/games`, {
-      method: "POST",
-      headers: { cookie: `tq_host=${token2}`, "content-type": "application/json" },
-      body: JSON.stringify({ quizId: longBody.quiz.id }),
-    });
-    const game2 = await created2.json();
-    const host2 = connect({ extraHeaders: { cookie: `tq_host=${token2}` } });
-    host2.on("connect", () => host2.emit("host:resume", { pin: game2.pin }));
-    await waitFor(host2, (state) => state.phase === "lobby");
-  const late = connect();
-  const joined = new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("Casey did not join")), 5000);
-    late.once("joined", (info) => {
-      clearTimeout(timer);
-      resolve(info);
-    });
-  });
-  if (late.connected) late.emit("player:join", { pin: game2.pin, nickname: "Casey" });
-  else late.on("connect", () => late.emit("player:join", { pin: game2.pin, nickname: "Casey" }));
-    const info = await joined;
-    host2.emit("host:start", { pin: game2.pin });
-    await waitFor(late, (state) => state.phase === "question");
-    late.close();
-    host2.close();
-    await stop(restarted.child);
-
-    const third = startServer();
-    try {
-      await waitForHealth(third.child, third.logs);
-      const returning = connect();
-      const restored = waitFor(returning, (state) => state.phase === "question" && state.nickname === "Casey");
-      returning.on("connect", () => returning.emit("player:rejoin", { token: info.token }));
-      const restoredState = await restored;
-      assert.equal(restoredState.questionCount, 1);
-      assert.match(restoredState.question.text, /fear-based/);
-      assert.equal(restoredState.nickname, "Casey");
-      returning.close();
-    } finally {
-      await stop(third.child);
-    }
+    if (returning.connected) returning.emit("player:rejoin", { token: players[0].token });
+    else returning.on("connect", () => returning.emit("player:rejoin", { token: players[0].token }));
+    await cleared;
+    returning.close();
+    step("quizzes survived restart; the live game did not");
   } finally {
     await stop(restarted.child);
   }

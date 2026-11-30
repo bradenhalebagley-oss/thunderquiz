@@ -9,8 +9,6 @@ COPY . .
 RUN npm run build
 
 ENV NODE_ENV=production
-ENV PORT=8080
-ENV DATA_DIR=/data
 
 EXPOSE 8080
 

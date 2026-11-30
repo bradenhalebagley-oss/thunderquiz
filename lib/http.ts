@@ -9,6 +9,7 @@ import {
   sessionFromRequest,
   usingDefaultPassword,
 } from "./auth";
+import { storageKind } from "./db";
 import { createGame, GameError, publicGame } from "./game";
 import {
   deleteQuiz,
@@ -93,7 +94,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse) {
 
   try {
     if (method === "GET" && path === "/api/health") {
-      send(res, 200, { ok: true });
+      send(res, 200, { ok: true, storage: storageKind() });
       return;
     }
 
@@ -126,20 +127,20 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse) {
 
     if (path === "/api/quizzes" && method === "GET") {
       if (!requireHost(req, res)) return;
-      send(res, 200, { quizzes: listQuizzes() });
+      send(res, 200, { quizzes: await listQuizzes() });
       return;
     }
 
     if (path === "/api/quizzes" && method === "POST") {
       if (!requireHost(req, res)) return;
-      const quiz = saveNewQuiz(parseQuiz(await readJson(req), { allowEmpty: true }));
+      const quiz = await saveNewQuiz(parseQuiz(await readJson(req), { allowEmpty: true }));
       send(res, 201, { quiz });
       return;
     }
 
     if (path === "/api/quizzes/import" && method === "POST") {
       if (!requireHost(req, res)) return;
-      const quizzes = importQuizPayload(await readJson(req));
+      const quizzes = await importQuizPayload(await readJson(req));
       send(res, 201, { quizzes });
       return;
     }
@@ -149,7 +150,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse) {
       if (!requireHost(req, res)) return;
       const id = decodeURIComponent(quizMatch[1]);
       if (method === "GET") {
-        const quiz = getQuiz(id);
+        const quiz = await getQuiz(id);
         if (!quiz) {
           send(res, 404, { error: "Quiz not found" });
           return;
@@ -158,7 +159,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse) {
         return;
       }
       if (method === "PUT") {
-        const quiz = updateQuiz(id, parseQuiz(await readJson(req), { allowEmpty: true }));
+        const quiz = await updateQuiz(id, parseQuiz(await readJson(req), { allowEmpty: true }));
         if (!quiz) {
           send(res, 404, { error: "Quiz not found" });
           return;
@@ -167,7 +168,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse) {
         return;
       }
       if (method === "DELETE") {
-        if (!deleteQuiz(id)) {
+        if (!(await deleteQuiz(id))) {
           send(res, 404, { error: "Quiz not found" });
           return;
         }
@@ -179,7 +180,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse) {
     const duplicateMatch = path.match(/^\/api\/quizzes\/([^/]+)\/duplicate$/);
     if (duplicateMatch && method === "POST") {
       if (!requireHost(req, res)) return;
-      const quiz = duplicateQuiz(decodeURIComponent(duplicateMatch[1]));
+      const quiz = await duplicateQuiz(decodeURIComponent(duplicateMatch[1]));
       if (!quiz) {
         send(res, 404, { error: "Quiz not found" });
         return;
@@ -192,7 +193,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse) {
       if (!requireHost(req, res)) return;
       const body = (await readJson(req)) as { quizId?: string };
       if (!body.quizId) throw new HttpError(400, "Choose a quiz to present");
-      const game = createGame(body.quizId);
+      const game = await createGame(body.quizId);
       send(res, 201, game);
       return;
     }

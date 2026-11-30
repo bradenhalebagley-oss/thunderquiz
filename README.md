@@ -31,17 +31,17 @@ Open [http://127.0.0.1:43123](http://127.0.0.1:43123).
 
 The local host password is `thunderbird`. It is printed on the sign-in page only when you have not set `HOST_PASSWORD`. Do not use that default on a public URL.
 
-Quizzes are stored in `data/thunderquiz.sqlite`. That file survives restarts. It is not committed to git.
+With no `DATABASE_URL`, quizzes are stored in `data/thunderquiz.sqlite`. That file survives restarts on this computer. It is not committed to git. Set `DATABASE_URL` to use Postgres instead, the same way Render does.
 
 ## Host password
 
 Set `HOST_PASSWORD` before anyone else can reach the server. Students never use it. It only protects the library, the editor, and the projector controls. Without it, a student who can guess the address could edit quizzes or skip ahead to the answer.
 
 ```bash
-HOST_PASSWORD='a long password you choose' npm start
+HOST_PASSWORD='a long password you choose' DATABASE_URL='postgresql://…' npm start
 ```
 
-In production the server refuses to start until `HOST_PASSWORD` is set.
+In production the server refuses to start until both `HOST_PASSWORD` and `DATABASE_URL` are set. `npm run dev` is the local SQLite mode and does not need `DATABASE_URL`.
 
 Copy `.env.example` if you want the variable names in one place. This app reads the real environment, not a `.env` file, unless you load one yourself.
 
@@ -88,37 +88,43 @@ Rules the importer checks:
 
 The sample quiz is for trying the room. Its answers are in that JSON file, so use a different quiz if the score matters.
 
-## Deploy so phones can join
+## Deploy for $0 (Render + Neon)
 
-This environment cannot sign in to a hosting account. Railway is the shortest path that keeps WebSockets up and keeps the quiz file across deploys. A hobby plan is a few dollars a month and does not sleep in the middle of class. Fly.io is the command-line alternative. `fly.toml` is already in the repo.
+Render's free web service has no disk and sleeps after 15 minutes with no visitors. Quizzes are stored in Postgres, so they are still there after a cold start. The live game (PIN, scores, who has answered) stays in memory and is gone if the service sleeps or restarts. A phone can refresh and rejoin during class. It cannot rejoin a game from yesterday.
 
-### Railway
+WebSockets work on the free tier. While the projector page is open, those connections count as traffic, so the site stays awake for the class. Close the tab when you are done. Free instances include 750 hours a month, and sleeping time does not count.
 
-1. Create a GitHub repo from this project and push the code.
-2. Sign in at [railway.com](https://railway.com) → **New Project** → **Deploy from GitHub** → choose that repo. It builds the `Dockerfile`.
-3. Open the service → **Volumes** → add a volume mounted at `/data`.
-4. **Variables**:
-   - `HOST_PASSWORD` = the password you want on the projector
-   - `DATA_DIR` = `/data`
-   - `NODE_ENV` = `production`
-5. **Networking** → **Generate Domain**.
-6. Open that `https://…` address on the projector laptop, sign in, and present a quiz. The QR code uses whatever address is in the browser bar, so do this on the public address. Phones on campus Wi-Fi cannot open `localhost`.
+**Open the site a few minutes before class.** The first visit after a nap takes about a minute while Render starts the service. Neon’s free database also wakes on that first request. Students who hit a sleeping site see Render’s loading page until it is up.
 
-The first boot creates the Quant Guest Lectures quiz. Later edits stay on the volume when you redeploy.
+### Environment variables
 
-### Fly.io
+Set these on the Render service. Render fills in `PORT` itself.
 
-From this folder, after [installing flyctl](https://fly.io/docs/flyctl/install/) and `fly auth login`:
+| Name | Value |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `HOST_PASSWORD` | a password only you know |
+| `DATABASE_URL` | the Postgres URL from Neon (or Supabase, or any standard Postgres) |
+
+Neon: [neon.tech](https://neon.tech) → free project → copy the connection string. It looks like `postgresql://…@….neon.tech/neondb?sslmode=require`. Paste that whole string. ThunderQuiz turns on TLS for that URL. The same string works for Supabase.
+
+The first boot creates the tables and the Quant Guest Lectures quiz.
+
+### This Origin repo
+
+Render cannot clone this private Origin repository. It has no login for it. You need either a GitHub or GitLab repo Render can see, or a public Docker image.
+
+**Simplest path (GitHub, still $0):** create a GitHub repo from this project and push it. In Render, **New** → **Blueprint**, pick the repo. `render.yaml` selects the free Docker service and asks for `HOST_PASSWORD` and `DATABASE_URL`. Render shows an `https://….onrender.com` address on the service page. Open that address on the projector, not `localhost`.
+
+**No GitHub:** build a public image and point Render at it.
 
 ```bash
-fly apps create suu-thunderquiz
-fly volumes create thunderquiz_data --region den --size 1
-fly secrets set HOST_PASSWORD='a long password you choose'
-fly deploy
+docker build -t docker.io/YOUR_DOCKERHUB_NAME/thunderquiz:latest .
+docker push docker.io/YOUR_DOCKERHUB_NAME/thunderquiz:latest
 ```
 
-If the app name is taken, change `app` in `fly.toml` and use that name in `fly apps create`. The volume name must match `source` in `fly.toml`. Denver (`den`) is the closest region to Cedar City. `min_machines_running = 1` keeps the process awake for class.
+In Render, **New → Web Service → Existing Image**, image `docker.io/YOUR_DOCKERHUB_NAME/thunderquiz:latest`, instance type **Free**. Set the three environment variables above. Later updates are another `docker push`, then **Manual Deploy** in Render. A public git URL (Render’s “Public Git Repository”) also works if the code is on a public host. A private Origin URL does not.
 
 ## What is stored
 
-One SQLite file, `thunderquiz.sqlite`, inside `DATA_DIR`. It holds quizzes and any game still in progress. Games that have ended are removed after 12 hours. Anything untouched for 24 hours is removed. Copy that file if you want a backup.
+Quizzes are rows in Postgres when `DATABASE_URL` is set, and in `data/thunderquiz.sqlite` when it is not. The live game is only in the server’s memory.
